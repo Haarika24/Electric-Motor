@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manual Motor Temperature Prediction</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 700px;
+            width: 100%;
+            padding: 40px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            color: #333;
+            font-size: 28px;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            color: #666;
+            font-size: 14px;
+        }
+
+        .motor-icon {
+            font-size: 48px;
+            margin-bottom: 10px;
+        }
+
+        .form-section {
+            background: #f9f9f9;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .form-section h3 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 18px;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            color: #333;
+            font-weight: 500;
+            font-size: 14px;
+        }
+
+        input[type="number"] {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #eee;
+            border-radius: 5px;
+            font-size: 14px;
+            transition: border-color 0.3s ease;
+        }
+
+        input[type="number"]:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .input-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 30px;
+        }
+
+        button {
+            flex: 1;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 5px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+        }
+
+        .btn-secondary {
+            background: #f0f0f0;
+            color: #333;
+        }
+
+        .btn-secondary:hover {
+            background: #e0e0e0;
+        }
+
+        .result {
+            background: #f8f9fa;
+            border-left: 4px solid #667eea;
+            padding: 20px;
+            border-radius: 5px;
+            margin-top: 20px;
+            display: none;
+        }
+
+        .result.success {
+            display: block;
+            border-left-color: #28a745;
+            background: #d4edda;
+        }
+
+        .result.error {
+            display: block;
+            border-left-color: #dc3545;
+            background: #f8d7da;
+        }
+
+        .result h3 {
+            margin-bottom: 10px;
+            color: #333;
+        }
+
+        .result p {
+            color: #666;
+            margin: 5px 0;
+        }
+
+        .temperature-value {
+            font-size: 36px;
+            font-weight: bold;
+            color: #667eea;
+            margin: 15px 0;
+            text-align: center;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .info-box {
+            background: #e7f3ff;
+            border-left: 4px solid #2196F3;
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            color: #0c5aa0;
+            font-size: 13px;
+            line-height: 1.6;
+        }
+
+        @media (max-width: 600px) {
+            .input-row {
+                grid-template-columns: 1fr;
+            }
+
+            .container {
+                padding: 20px;
+            }
+
+            .header h1 {
+                font-size: 24px;
+            }
+
+            .temperature-value {
+                font-size: 28px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="motor-icon">⚙️</div>
+            <h1>Manual Motor Temperature Prediction</h1>
+            <p>Enter motor parameters to predict temperature</p>
+        </div>
+
+        <div class="info-box">
+            💡 Enter the operational parameters of your electric motor below. All values should be within normal operating ranges.
+        </div>
+
+        <form id="predictionForm" onsubmit="handlePredict(event)">
+            <!-- Voltage Section -->
+            <div class="form-section">
+                <h3>⚡ Voltage Parameters</h3>
+                <div class="input-row">
+                    <div class="form-group">
+                        <label for="u_d">Voltage D-Axis (u_d)</label>
+                        <input type="number" id="u_d" name="u_d" placeholder="Enter u_d value" step="0.01" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="u_q">Voltage Q-Axis (u_q)</label>
+                        <input type="number" id="u_q" name="u_q" placeholder="Enter u_q value" step="0.01" required>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Current Section -->
+            <div class="form-section">
+                <h3>⚡ Current Parameters</h3>
+                <div class="input-row">
+                    <div class="form-group">
+                        <label for="i_d">Current D-Axis (i_d)</label>
+                        <input type="number" id="i_d" name="i_d" placeholder="Enter i_d value" step="0.01" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="i_q">Current Q-Axis (i_q)</label>
+                        <input type="number" id="i_q" name="i_q" placeholder="Enter i_q value" step="0.01" required>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Temperature Section -->
+            <div class="form-section">
+                <h3>🌡️ Temperature Parameters</h3>
+                <div class="input-row">
+                    <div class="form-group">
+                        <label for="coolant">Coolant Temperature</label>
+                        <input type="number" id="coolant" name="coolant" placeholder="Enter coolant temp" step="0.01" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="ambient">Ambient Temperature</label>
+                        <input type="number" id="ambient" name="ambient" placeholder="Enter ambient temp" step="0.01" required>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Stator Section -->
+            <div class="form-section">
+                <h3>🔧 Stator Parameters</h3>
+                <div class="input-row">
+                    <div class="form-group">
+                        <label for="stator_tooth">Stator Tooth Temperature</label>
+                        <input type="number" id="stator_tooth" name="stator_tooth" placeholder="Enter stator tooth temp" step="0.01" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="stator_yoke">Stator Yoke Temperature</label>
+                        <input type="number" id="stator_yoke" name="stator_yoke" placeholder="Enter stator yoke temp" step="0.01" required>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="stator_winding">Stator Winding Temperature</label>
+                    <input type="number" id="stator_winding" name="stator_winding" placeholder="Enter stator winding temp" step="0.01" required>
+                </div>
+            </div>
+
+            <!-- Motor Section -->
+            <div class="form-section">
+                <h3>🎯 Motor Parameters</h3>
+                <div class="input-row">
+                    <div class="form-group">
+                        <label for="motor_speed">Motor Speed</label>
+                        <input type="number" id="motor_speed" name="motor_speed" placeholder="Enter motor speed" step="0.01" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="torque">Torque</label>
+                        <input type="number" id="torque" name="torque" placeholder="Enter torque value" step="0.01" required>
+                    </div>
+                </div>
+            </div>
+
+            <div class="button-group">
+                <button type="submit" class="btn-primary">🔮 Predict Temperature</button>
+                <button type="button" class="btn-secondary" onclick="resetForm()">🔄 Reset</button>
+            </div>
+        </form>
+
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p>Processing prediction...</p>
+        </div>
+
+        <div class="result" id="result"></div>
+    </div>
+
+    <script>
+        function handlePredict(event) {
+            event.preventDefault();
+
+            const loading = document.getElementById('loading');
+            const result = document.getElementById('result');
+
+            // Collect form data
+            const formData = new FormData(document.getElementById('predictionForm'));
+            const data = {};
+
+            for (let [key, value] of formData.entries()) {
+                data[key] = parseFloat(value);
+            }
+
+            loading.style.display = 'block';
+            result.innerHTML = '';
+
+            fetch('/predict', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(data)
+            })
+            .then(response => response.json())
+            .then(response => {
+                loading.style.display = 'none';
+
+                if (response.success) {
+                    result.className = 'result success';
+                    result.innerHTML = `
+                        <h3>✅ Prediction Successful</h3>
+                        <p><strong>Predicted PM (Rotor) Temperature:</strong></p>
+                        <div class="temperature-value">${response.prediction.toFixed(2)}°C</div>
+                        <p style="color: #666; margin-top: 15px;">${response.message}</p>
+                    `;
+                } else {
+                    result.className = 'result error';
+                    result.innerHTML = `<h3>❌ Error</h3><p>${response.error}</p>`;
+                }
+            })
+            .catch(error => {
+                loading.style.display = 'none';
+                result.className = 'result error';
+                result.innerHTML = `<h3>❌ Error</h3><p>${error.message}</p>`;
+            });
+        }
+
+        function resetForm() {
+            document.getElementById('predictionForm').reset();
+            document.getElementById('result').innerHTML = '';
+        }
+    </script>
+</body>
+</html>
